@@ -36,22 +36,14 @@ jobs:
           Get-FileHash (Join-Path $out 'database.json') -Algorithm SHA256
       - name: Publish self-contained single-file x64
         run: dotnet publish EpsonL5190Tool.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-      - name: Bundle EWR engine and model database
+      - name: Verify single-file publish output
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
           $publish = Join-Path $env:GITHUB_WORKSPACE 'bin/Release/net8.0-windows/win-x64/publish'
-          Copy-Item 'third_party/ewr/ewr.exe' $publish -Force
-          Copy-Item 'third_party/ewr/database.json' $publish -Force
-          Copy-Item 'third_party/ewr/LICENSE-EWR.txt' $publish -Force
           if (-not (Test-Path (Join-Path $publish 'EpsonL5190Tool.exe'))) { throw 'Main application EXE missing' }
       - name: Upload EXE bundle
         uses: actions/upload-artifact@v4
         with:
-          name: EpsonL5190Tool-v0.5.0-EWR1.6.2-win-x64
-          path: |
-            bin/Release/net8.0-windows/win-x64/publish/EpsonL5190Tool.exe
-            bin/Release/net8.0-windows/win-x64/publish/ewr.exe
-            bin/Release/net8.0-windows/win-x64/publish/database.json
-            bin/Release/net8.0-windows/win-x64/publish/LICENSE-EWR.txt
+          name: EpsonL5190Tool-v0.5.0-EWR1.6.2-single-exe-win-x64
+          path: bin/Release/net8.0-windows/win-x64/publish/EpsonL5190Tool.exe
           if-no-files-found: error

@@ -123,7 +123,7 @@ namespace EpsonL5190Tool
             txtLog.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + Environment.NewLine);
         }
 
-        static string Text(byte[] b)
+        static string DecodeText(byte[] b)
         {
             if (b == null) return "(yanıt yok)";
             string s = Encoding.GetEncoding("ISO-8859-1").GetString(b);
@@ -350,7 +350,7 @@ namespace EpsonL5190Tool
                     continue;
                 }
 
-                Log("0x" + address.ToString("X2") + " doğrulanamadı. Yanıt: " + Text(writeResponse));
+                Log("0x" + address.ToString("X2") + " doğrulanamadı. Yanıt: " + DecodeText(writeResponse));
                 Log("Kısmi yazım algılandı; denenmiş hücreler önceki değerlerine döndürülüyor.");
                 int rollbackOk = 0, rollbackFail = 0;
                 foreach (int rollbackAddress in attempted.AsEnumerable().Reverse())
@@ -384,7 +384,7 @@ namespace EpsonL5190Tool
             }
             if (serial.Length == 0) { Log("Seri numarası okunamadı; geçici sıfırlama yapılamaz."); return; }
             byte[] resp = await Task.Run(() => ctrl.TempReset(serial));
-            Log("Geçici sıfırlama (rw) yanıtı: " + Text(resp));
+            Log("Geçici sıfırlama (rw) yanıtı: " + DecodeText(resp));
         }
 
         // ---------------------------------------------------------- kafa temizleme
@@ -400,7 +400,7 @@ namespace EpsonL5190Tool
                     "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             }
             byte[] resp = await Task.Run(() => ctrl.Clean(_profile.Rkey, level));
-            Log(label + " komutu gönderildi (action 0x84, level " + level + "). Yanıt: " + Text(resp));
+            Log(label + " komutu gönderildi (action 0x84, level " + level + "). Yanıt: " + DecodeText(resp));
             Log("Temizlik izleniyor...");
             for (int i = 0; i < 40; i++)
             {
@@ -418,7 +418,7 @@ namespace EpsonL5190Tool
             EpsonCtrl ctrl = MakeCtrl();
             if (!await EnsureProfileAsync(ctrl)) return;
             byte[] resp = await Task.Run(() => ctrl.Restart(_profile.Rkey));
-            Log("Yeniden başlatma komutu: " + Text(resp));
+            Log("Yeniden başlatma komutu: " + DecodeText(resp));
         }
 
         // ---------------------------------------------------------- port / OID / WIC
@@ -446,7 +446,7 @@ namespace EpsonL5190Tool
                 if (rows.Count == 0) { Log("   (yanıt yok)"); continue; }
                 foreach (var kv in rows)
                 {
-                    string val = kv.Value.Raw != null ? Text(kv.Value.Raw) : (kv.Value.Text ?? kv.Value.Int.ToString());
+                    string val = kv.Value.Raw != null ? DecodeText(kv.Value.Raw) : (kv.Value.Text ?? kv.Value.Int.ToString());
                     Log("   " + kv.Key + " = " + val);
                 }
             }

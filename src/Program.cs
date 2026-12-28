@@ -480,6 +480,33 @@ namespace EpsonL5190Tool
             }
         }
 
+        string EnsureEwrRuntime()
+        {
+            string directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "EpsonL5190Tool", "EWR-1.6.2");
+            Directory.CreateDirectory(directory);
+
+            ExtractEmbeddedResource("EpsonL5190Tool.EWR.ewr.exe", Path.Combine(directory, "ewr.exe"));
+            ExtractEmbeddedResource("EpsonL5190Tool.EWR.database.json", Path.Combine(directory, "database.json"));
+            ExtractEmbeddedResource("EpsonL5190Tool.EWR.LICENSE-EWR.txt", Path.Combine(directory, "LICENSE-EWR.txt"));
+            return directory;
+        }
+
+        static void ExtractEmbeddedResource(string resourceName, string destination)
+        {
+            var assembly = typeof(MainForm).Assembly;
+            using (Stream source = assembly.GetManifestResourceStream(resourceName))
+            {
+                if (source == null) throw new FileNotFoundException("Gömülü kaynak bulunamadı: " + resourceName);
+                bool write = !File.Exists(destination) || new FileInfo(destination).Length != source.Length;
+                if (!write) return;
+                source.Position = 0;
+                using (var target = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+                    source.CopyTo(target);
+            }
+        }
+
         void LaunchEwr(bool reset)
         {
             string ip = txtIp.Text.Trim();
@@ -490,11 +517,17 @@ namespace EpsonL5190Tool
                 return;
             }
 
-            string exe = Path.Combine(AppContext.BaseDirectory, "ewr.exe");
-            if (!File.Exists(exe))
+            string ewrDirectory;
+            string exe;
+            try
             {
-                MessageBox.Show("EWR motoru bulunamadı. Uygulamanın yanında ewr.exe ve database.json bulunmalı.", "EWR", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Log("EWR başlatılamadı: ewr.exe eksik.");
+                ewrDirectory = EnsureEwrRuntime();
+                exe = Path.Combine(ewrDirectory, "ewr.exe");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("EWR bileşenleri çıkarılamadı: " + ex.Message, "EWR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Log("EWR hazırlama hatası: " + ex.Message);
                 return;
             }
 
@@ -518,7 +551,7 @@ namespace EpsonL5190Tool
                 {
                     FileName = exe,
                     Arguments = args,
-                    WorkingDirectory = AppContext.BaseDirectory,
+                    WorkingDirectory = ewrDirectory,
                     UseShellExecute = true
                 };
                 Process.Start(psi);

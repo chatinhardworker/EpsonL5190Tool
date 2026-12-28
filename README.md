@@ -12,6 +12,11 @@ Windows x64 WinForms utility based on the supplied Epson-CTRL/SNMP source.
 - WIC Reset Utility launcher
 - Experimental temporary `rw` reset path
 
+## v0.4.0 safety changes
+- Displays the detected L5190 read key as `0x0797`.
+- Does not expose the unverified `Maribaya` candidate as a confirmed write key.
+- Blocks L5190 EEPROM counter reset/write until the exact firmware write key is independently verified. Read-only counter inspection remains available.
+
 ## Safety
 Waste-counter reset does **not** clean or replace physical waste-ink pads. Inspect/service the pads first; resetting a counter with saturated pads can cause ink overflow and printer damage.
 

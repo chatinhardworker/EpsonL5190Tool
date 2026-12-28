@@ -14,10 +14,7 @@ Windows x64 WinForms utility, retaining the original Epson-CTRL/SNMP maintenance
 - **EWR 1.6.2 integration:** read-only status and interactive waste-pad reset using the upstream engine, its model database, pre-write backup and post-write read-back verification
 
 ## EWR integration
-The Windows build bundles the official [RxNaison/Epson-Waste-Reset v1.6.2](https://github.com/RxNaison/Epson-Waste-Reset/tree/v1.6.2) release:
-- `ewr.exe`
-- `database.json`
-- `LICENSE-EWR.txt`
+The Windows build embeds the official [RxNaison/Epson-Waste-Reset v1.6.2](https://github.com/RxNaison/Epson-Waste-Reset/tree/v1.6.2) release (`ewr.exe`, `database.json`, and its Apache-2.0 license) inside the main EXE. On first use, these components are extracted to `%LOCALAPPDATA%\EpsonL5190Tool\EWR-1.6.2`; no sidecar files are required beside the EXE.
 
 Use **EWR Durum (Salt Okunur)** first. The **EWR Atık Sıfırla** button starts the upstream interactive reset flow for L5190 and the entered printer IP. EWR itself asks for its final confirmation; the application does not pass `--yes` and does not silently authorize writes.
 
@@ -30,4 +27,4 @@ The upstream L5190/L5196/L5198 profile reports read key 1943 (hex `0x0797`), wri
 - EWR status mode is read-only. Reset mode is interactive and requires EWR's own confirmation.
 
 ## Build
-GitHub Actions publishes a Windows x64 bundle containing the main self-contained EXE plus the EWR runtime files. Keep all four files together in the same folder.
+GitHub Actions publishes one self-contained Windows x64 EXE. The embedded EWR engine and model database are extracted automatically when an EWR action is first used.

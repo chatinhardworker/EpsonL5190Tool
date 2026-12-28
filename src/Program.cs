@@ -65,8 +65,8 @@ namespace EpsonL5190Tool
 
         public MainForm()
         {
-            Text = "Epson L5190 / L-serisi WiFi Bakım Aracı — v0.4.0";
-            Width = 980; Height = 640;
+            Text = "Epson L5190 / L-serisi WiFi Bakım Aracı — v0.5.0 + EWR 1.6.2";
+            Width = 1060; Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
 
             cmbVer.Items.AddRange(new object[] { "SNMP v1", "SNMP v2c" });
@@ -100,12 +100,20 @@ namespace EpsonL5190Tool
             row3.Controls.Add(Btn("OID Tara (Epson MIB)", async (s, e) => await WalkOidsAsync()));
             row3.Controls.Add(Btn("WIC Reset Başlat", (s, e) => LaunchWic()));
 
+            var row4 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(6), WrapContents = false };
+            row4.Controls.Add(Lbl("EWR 1.6.2:"));
+            row4.Controls.Add(Btn("EWR Durum (Salt Okunur)", (s, e) => LaunchEwr(false)));
+            row4.Controls.Add(Btn("EWR Atık Sıfırla", (s, e) => LaunchEwr(true)));
+
             Controls.Add(txtLog);
+            Controls.Add(row4);
             Controls.Add(row3);
             Controls.Add(row2);
             Controls.Add(row1);
 
-            Log("Epson L5190 WiFi Bakım Aracı v0.4.0 hazır.");
+            Log("Epson L5190 WiFi Bakım Aracı v0.5.0 + EWR 1.6.2 hazır.");
+            Log("EWR motoru ayrı süreç olarak paketlenmiştir; kendi veritabanı, yedekleme ve read-back doğrulamasını kullanır.");
+            Log("EWR ağ yazma işlemi firmware tarafından engellenirse USB bağlantısı gerektirebilir.");
             Log("L5190 rkey varsayılanı: 0x0797. wkey doğrulanmadığı için L5190 EEPROM yazımı kilitlidir.");
             Log("Not: Atık/kenarlıksız ped sıfırlama yalnızca SNMP kontrol kanalı açıksa çalışır;");
             Log("     yeni firmware'de (L3250/L3260/L5190 vb.) kanal kilitliyse USB + WIC Reset gerekir.");
@@ -469,6 +477,59 @@ namespace EpsonL5190Tool
                     string val = kv.Value.Raw != null ? DecodeText(kv.Value.Raw) : (kv.Value.Text ?? kv.Value.Int.ToString());
                     Log("   " + kv.Key + " = " + val);
                 }
+            }
+        }
+
+        void LaunchEwr(bool reset)
+        {
+            string ip = txtIp.Text.Trim();
+            IPAddress parsed;
+            if (!IPAddress.TryParse(ip, out parsed))
+            {
+                MessageBox.Show("Önce geçerli yazıcı IP adresini gir.", "EWR", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string exe = Path.Combine(AppContext.BaseDirectory, "ewr.exe");
+            if (!File.Exists(exe))
+            {
+                MessageBox.Show("EWR motoru bulunamadı. Uygulamanın yanında ewr.exe ve database.json bulunmalı.", "EWR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Log("EWR başlatılamadı: ewr.exe eksik.");
+                return;
+            }
+
+            if (reset)
+            {
+                DialogResult answer = MessageBox.Show(
+                    "EWR, Epson L5190 atık ped sayaçlarını sıfırlamayı deneyecek. Fiziksel atık pedlerinin temizlendiğini/değiştirildiğini doğruladın mı?\r\n\r\nEWR önce mevcut değerleri okuyup yedek alır ve yazma sonrası geri okuma yapar. Ağ üzerinden yazma firmware tarafından engellenirse işlem durur; USB gerekebilir.\r\n\r\nDevam edilsin mi?",
+                    "EWR — Atık Sayaç Sıfırlama Uyarısı",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+                if (answer != DialogResult.Yes) return;
+            }
+
+            string args = reset
+                ? "--model L5190 --ip " + ip + " --no-update"
+                : "--status --model L5190 --ip " + ip + " --no-update";
+
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = args,
+                    WorkingDirectory = AppContext.BaseDirectory,
+                    UseShellExecute = true
+                };
+                Process.Start(psi);
+                Log(reset
+                    ? "EWR 1.6.2 atık sıfırlama oturumu başlatıldı. EWR konsolundaki model/status kontrolünü ve son onayı dikkatle tamamla."
+                    : "EWR 1.6.2 salt-okunur durum oturumu başlatıldı.");
+            }
+            catch (Exception ex)
+            {
+                Log("EWR başlatma hatası: " + ex.Message);
+                MessageBox.Show(ex.Message, "EWR başlatma hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

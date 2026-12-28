@@ -55,7 +55,7 @@ namespace EpsonL5190Tool
         readonly TextBox txtIp = new TextBox { Text = "192.168.1.50", Width = 110 };
         readonly TextBox txtCommunity = new TextBox { Text = "public", Width = 60 };
         readonly ComboBox cmbVer = new ComboBox { Width = 80, DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly TextBox txtRkey = new TextBox { Width = 60 };
+        readonly TextBox txtRkey = new TextBox { Text = "0797", Width = 60 };
         readonly TextBox txtWkey = new TextBox { Width = 80 };
         readonly TextBox txtLog = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
 
@@ -65,7 +65,7 @@ namespace EpsonL5190Tool
 
         public MainForm()
         {
-            Text = "Epson L5190 / L-serisi WiFi Bakım Aracı — v2 (atık ped + hard clean)";
+            Text = "Epson L5190 / L-serisi WiFi Bakım Aracı — v0.4.0";
             Width = 980; Height = 640;
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -105,7 +105,8 @@ namespace EpsonL5190Tool
             Controls.Add(row2);
             Controls.Add(row1);
 
-            Log("Epson L5190 WiFi Bakım Aracı v2 hazır.");
+            Log("Epson L5190 WiFi Bakım Aracı v0.4.0 hazır.");
+            Log("L5190 rkey varsayılanı: 0x0797. wkey doğrulanmadığı için L5190 EEPROM yazımı kilitlidir.");
             Log("Not: Atık/kenarlıksız ped sıfırlama yalnızca SNMP kontrol kanalı açıksa çalışır;");
             Log("     yeni firmware'de (L3250/L3260/L5190 vb.) kanal kilitliyse USB + WIC Reset gerekir.");
             Log("     Kafa temizleme (0x84) ve durum okuma çoğu modelde WiFi'dan çalışır.");
@@ -255,7 +256,17 @@ namespace EpsonL5190Tool
                 if (ev.Ok)
                 {
                     _profile = p;
-                    Log("Profil bulundu: " + p.Name + " (rkey=0x" + p.Rkey.ToString("X4") + ")");
+                    txtRkey.Text = p.Rkey.ToString("X4");
+                    if (p.Name.StartsWith("L5190", StringComparison.OrdinalIgnoreCase))
+                    {
+                        txtWkey.Clear();
+                        Log("Profil bulundu: " + p.Name + " (rkey=0x" + p.Rkey.ToString("X4") + ")");
+                        Log("wkey: doğrulanmamış. Kaynak profildeki aday anahtar güvenilir kabul edilmiyor; EEPROM yazma/sıfırlama kilitli.");
+                    }
+                    else
+                    {
+                        Log("Profil bulundu: " + p.Name + " (rkey=0x" + p.Rkey.ToString("X4") + ")");
+                    }
                     return true;
                 }
             }
@@ -303,6 +314,12 @@ namespace EpsonL5190Tool
             EpsonCtrl ctrl = MakeCtrl();
             if (!await EnsureProfileAsync(ctrl)) return;
             Profile p = _profile;
+            if (p.Name.StartsWith("L5190", StringComparison.OrdinalIgnoreCase))
+            {
+                Log("GÜVENLİK ENGELİ: L5190 için rkey=0x0797 ile EEPROM okuma kullanılabilir; wkey doğrulanmadı. Sayaç sıfırlama/yazma başlatılmadı.");
+                Log("Maribaya değeri yalnızca eski kaynakta bulunan adaydır; gerçek L5190 firmware yazma anahtarı olduğu kanıtlanmamıştır.");
+                return;
+            }
             List<int> addresses = SortedKeys(p.ResetMap);
             var snapshot = new Dictionary<int, int>();
 
@@ -350,7 +367,10 @@ namespace EpsonL5190Tool
                     continue;
                 }
 
-                Log("0x" + address.ToString("X2") + " doğrulanamadı. Yanıt: " + DecodeText(writeResponse));
+                Log("0x" + address.ToString("X2") + " doğrulanamadı. Yazma yanıtı (ACK olabilir): " + DecodeText(writeResponse));
+                Log(check.Ok
+                    ? "EEPROM geri okuma: 0x" + check.Value.ToString("X2") + " (beklenen 0x" + target.ToString("X2") + ")."
+                    : "EEPROM geri okuma parse edilemedi; yazma başarılı sayılmadı.");
                 Log("Kısmi yazım algılandı; denenmiş hücreler önceki değerlerine döndürülüyor.");
                 int rollbackOk = 0, rollbackFail = 0;
                 foreach (int rollbackAddress in attempted.AsEnumerable().Reverse())
